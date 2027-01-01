@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b55">
+<meta name="description" content="אפליקציה אישית לניהול יתרות, הכנסות והוצאות">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>ניהול הכסף שלי</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#17231f;background:#f3f6f4;--green:#176b55;--line:#dce5df;--muted:#68776e}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:650px;margin-inline:auto}
+header{padding:22px 4px 14px;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0}h2{font-size:18px;margin:0 0 12px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:16px;margin:10px 0;box-shadow:0 2px 8px #12251a08}
+.total{background:var(--green);color:white;border:0}.total .muted{color:#d8eee5}.amount{font-size:32px;font-weight:700;margin-top:8px}
+.muted{color:var(--muted);font-size:13px}.tabs{display:flex;gap:6px;position:sticky;top:0;background:#f3f6f4;padding:8px 0;z-index:2}
+button{border:0;border-radius:11px;padding:12px 13px;font-size:14px;font-weight:700;cursor:pointer}.tab{flex:1;background:#e5ece7;color:#24372e}.tab.active,.primary{background:var(--green);color:white}.secondary{background:#edf2ee;color:#26382f}
+.account{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);gap:10px}.account:last-child{border:0}.account strong{font-size:16px}
+form{display:grid;gap:12px}label{font-size:13px;color:var(--muted);display:block;margin-bottom:5px}input,select{width:100%;padding:12px;border:1px solid #d4dfd7;border-radius:10px;background:white;font-size:16px;color:#17231f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.positive{color:#16845b}.negative{color:#c44e4e}.tx{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.tx:last-child{border:0}
+.barline{margin:12px 0}.bar{height:13px;background:#edf0ee;border-radius:8px;display:flex;overflow:hidden;direction:ltr}.incomeBar{background:#20a477}.expenseBar{background:#d66a6a}
+section[hidden]{display:none!important}.hint{font-size:12px;color:var(--muted);line-height:1.5}.actionrow{display:flex;gap:8px;flex-wrap:wrap}.actionrow button{flex:1}
+</style>
+</head>
+<body>
+<header><h1>💰 ניהול הכסף שלי</h1><span class="muted">אישי</span></header>
+<div class="card total"><div class="muted">סך כל הכסף שלי</div><div class="amount" id="total">₪0.00</div><div class="muted" style="margin-top:8px">סכום כל היתרות שלך</div></div>
+<nav class="tabs">
+<button class="tab active" data-tab="balances">יתרות</button>
+<button class="tab" data-tab="entry">פעולה</button>
+<button class="tab" data-tab="stats">גרפים</button>
+<button class="tab" data-tab="history">היסטוריה</button>
+</nav>
+<section id="balances">
+<div class="card"><h2>הכסף לפי מקום</h2><div id="accounts"></div></div>
+<div class="card"><h2>עדכון יתרה ידני</h2><p class="hint">הזן את היתרה העדכנית. ההפרש יירשם כהתאמה ולא ייכלל בגרף ההכנסות וההוצאות.</p>
+<label>חשבון</label><select id="adjustAccount"></select><label>יתרה נוכחית (₪)</label><input id="adjustAmount" type="number" step="0.01" placeholder="למשל 1250"><button class="primary" id="adjustBtn" style="width:100%;margin-top:10px">עדכן יתרה</button></div>
+</section>
+<section id="entry" hidden>
+<div class="card"><h2>רישום פעולה</h2><form id="entryForm">
+<div><label>חשבון</label><select id="account"></select></div>
+<div><label>סכום בשקלים (הוצאה במינוס, הכנסה בפלוס)</label><input id="amount" type="number" step="0.01" required placeholder="-50 או 100"></div>
+<div><label>תיאור</label><input id="description" placeholder="למשל קנייה במרכולית"></div>
+<div><label>תאריך</label><input id="date" type="date" required></div>
+<div><label>סוג פעולה</label><select id="kind"><option value="regular">הכנסה / הוצאה</option><option value="transfer">העברה בין חשבונות</option></select></div>
+<div id="transferBox" hidden><label>העברה אל</label><select id="toAccount"></select></div>
+<button class="primary" type="submit">שמור פעולה</button>
+</form><p class="hint">בהעברה בין חשבונות, הכסף נגרע מהחשבון הראשון ומתווסף לשני. הסכום הכולל לא משתנה.</p></div>
+</section>
+<section id="stats" hidden>
+<div class="card"><h2>הכנסות והוצאות</h2><div class="actionrow"><button class="tab active" id="weekly">שבועי</button><button class="tab" id="monthly">חודשי</button></div><div id="chart"></div><div class="hint">ירוק = הכנסות · אדום = הוצאות</div></div>
+<div class="grid"><div class="card"><div class="muted">הכנסות בתקופה</div><strong class="positive" id="income">₪0</strong></div><div class="card"><div class="muted">הוצאות בתקופה</div><strong class="negative" id="expense">₪0</strong></div></div>
+<div class="card"><div class="muted">מאזן נטו בתקופה</div><strong id="net">₪0</strong></div>
+</section>
+<section id="history" hidden>
+<div class="card"><h2>היסטוריית פעולות</h2><input id="search" placeholder="חיפוש לפי תיאור"><div style="height:8px"></div><select id="filter"><option value="">כל החשבונות</option></select><div id="transactions" style="margin-top:8px"></div></div>
+</section>
+<div class="card"><h2>גיבוי הנתונים</h2><p class="hint">הנתונים נשמרים במכשיר הזה. מומלץ להוריד גיבוי מדי פעם. אם מנקים נתוני דפדפן, המידע עלול להימחק.</p><div class="grid"><button class="secondary" id="export">ייצוא גיבוי</button><button class="secondary" id="importBtn">ייבוא גיבוי</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>
+<p class="hint" style="text-align:center;margin:18px 0">האפליקציה אינה מתחברת לבנק או לביט. יש להזין פעולות ידנית.</p>
+<script>
+(()=>{
+const names=['בנק דיסקונט','ביט','פייבוקס','חשבון במרכולית – מעלה גלבוע','מזומן'];
+const KEY='money-manager-pwa-v1';
+let data={balances:[0,0,0,0,0],tx:[]},period='weekly';
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&saved.balances?.length===5&&Array.isArray(saved.tx))data=saved}catch(e){}
+const $=id=>document.getElementById(id),money=n=>'₪'+Number(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const options=()=>names.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+['account','toAccount','adjustAccount'].forEach(id=>$(id).innerHTML=options());
+$('filter').innerHTML+=[...names].map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+$('date').value=today();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function add(t){data.tx.push({...t,id:Date.now()+Math.random()});data.balances[t.a]+=t.amount;if(t.b!==undefined)data.balances[t.b]-=t.amount;persist()}
+function render(){ $('total').textContent=money(data.balances.reduce((a,b)=>a+b,0));
+$('accounts').innerHTML=data.balances.map((v,i)=>`<div class="account"><div><strong>${names[i]}</strong><div class="muted">${data.tx.filter(t=>t.a===i||t.b===i).length} פעולות</div></div><strong>${money(v)}</strong></div>`).join('');history();stats()}
+function go(id){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);document.querySelectorAll('.tab[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));if(id==='stats')stats();if(id==='history')history()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+$('kind').onchange=()=>$('transferBox').hidden=$('kind').value!=='transfer';
+$('entryForm').onsubmit=e=>{e.preventDefault();let a=+$('account').value,n=Number($('amount').value),kind=$('kind').value,desc=$('description').value.trim(),date=$('date').value;if(!Number.isFinite(n)||n===0)return alert('נא להזין סכום תקין שאינו אפס');if(kind==='transfer'){let b=+$('toAccount').value;if(a===b)return alert('בחר שני חשבונות שונים');if(n<0)return alert('בהעברה יש להזין סכום חיובי');add({a,b,amount:n,desc:desc||'העברה בין חשבונות',date,kind})}else add({a,amount:n,desc:desc||(n>0?'הכנסה':'הוצאה'),date,kind});$('amount').value='';$('description').value='';go('balances')};
+$('adjustBtn').onclick=()=>{let a=+$('adjustAccount').value,n=Number($('adjustAmount').value);if($('adjustAmount').value.trim()===''||!Number.isFinite(n))return alert('נא להזין יתרה תקינה');let diff=n-data.balances[a];if(Math.abs(diff)<.005)return alert('היתרה כבר מעודכנת');add({a,amount:diff,desc:'התאמת יתרה ידנית',date:today(),kind:'adjustment'});$('adjustAmount').value=''};
+function history(){let q=$('search').value.toLowerCase(),f=$('filter').value;let arr=[...data.tx].sort((a,b)=>b.date.localeCompare(a.date)).filter(t=>(!q||(t.desc||'').toLowerCase().includes(q))&&(f===''||t.a===+f||t.b===+f));$('transactions').innerHTML=arr.length?arr.map(t=>`<div class="tx"><div><b>${esc(t.desc)}</b><div class="muted">${esc(t.date)} · ${names[t.a]}${t.b!==undefined?' ← '+names[t.b]:''}</div></div><div style="text-align:left"><b class="${t.amount>=0?'positive':'negative'}">${t.b!==undefined?'העברה':money(t.amount)}</b><br><button class="secondary" data-del="${t.id}" style="padding:5px 8px;margin-top:4px">מחק</button></div></div>`).join(''):'<p class="muted">אין פעולות להצגה.</p>';document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(!confirm('למחוק את הפעולה?'))return;let i=data.tx.findIndex(t=>String(t.id)===b.dataset.del),t=data.tx[i];data.balances[t.a]-=t.amount;if(t.b!==undefined)data.balances[t.b]+=t.amount;data.tx.splice(i,1);persist()})}
+$('search').oninput=history;$('filter').onchange=history;
+$('weekly').onclick=()=>{period='weekly';$('weekly').classList.add('active');$('monthly').classList.remove('active');stats()};
+$('monthly').onclick=()=>{period='monthly';$('monthly').classList.add('active');$('weekly').classList.remove('active');stats()};
+function stats(){let now=new Date(),groups=[];if(period==='weekly'){for(let j=7;j>=0;j--){let d=new Date(now);d.setDate(d.getDate()-j*7);let s=new Date(d);s.setDate(s.getDate()-((s.getDay()+6)%7));s.setHours(0,0,0,0);let e=new Date(s);e.setDate(e.getDate()+7);groups.push({label:s.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'}),s,e})}}else{for(let j=11;j>=0;j--){let s=new Date(now.getFullYear(),now.getMonth()-j,1),e=new Date(now.getFullYear(),now.getMonth()-j+1,1);groups.push({label:s.toLocaleDateString('he-IL',{month:'short',year:'2-digit'}),s,e})}}
+let vals=groups.map(g=>{let ts=data.tx.filter(t=>t.kind==='regular'&&new Date(t.date+'T12:00:00')>=g.s&&new Date(t.date+'T12:00:00')<g.e);return{label:g.label,inc:ts.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0),out:ts.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0)}}),max=Math.max(1,...vals.flatMap(v=>[v.inc,v.out]));
+$('chart').innerHTML=vals.map(v=>`<div class="barline"><div class="muted" style="display:flex;justify-content:space-between;margin-bottom:5px"><span>${v.label}</span><span>+${money(v.inc)} / −${money(v.out)}</span></div><div class="bar"><span class="incomeBar" style="width:${v.inc/max*50}%"></span><span class="expenseBar" style="width:${v.out/max*50}%"></span></div></div>`).join('');
+let inc=vals.reduce((s,v)=>s+v.inc,0),out=vals.reduce((s,v)=>s+v.out,0);$('income').textContent=money(inc);$('expense').textContent=money(out);$('net').textContent=money(inc-out);$('net').className=inc>=out?'positive':'negative'}
+$('export').onclick=()=>{let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.href=url;a.download='גיבוי-ניהול-הכסף.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('importBtn').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x.balances)||x.balances.length!==5||!Array.isArray(x.tx))throw Error();if(confirm('להחליף את הנתונים בגיבוי?')){data=x;persist()}}catch(err){alert('קובץ גיבוי לא תקין')}e.target.value=''};
+render();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+</body></html>
